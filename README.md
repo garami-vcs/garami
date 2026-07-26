@@ -64,9 +64,9 @@ The workspace contains three publishable Rust libraries at version `0.0.1`:
 
 ```text
 .
-├── src/                 # garami shared domain model
 └── crates/
     ├── ashi/            # ashi server-facing abstractions
+    ├── garami/          # garami shared domain model
     └── ukemi/           # ukemi client-side backend abstractions
 ```
 

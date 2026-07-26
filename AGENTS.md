@@ -4,14 +4,16 @@
 
 Garami is a Rust 2024 workspace with three publishable crates:
 
-- `src/` contains the root `garami` crate's shared domain model. `identifier.rs` owns validated
-  Jujutsu identifiers; `repository.rs` owns repository references.
 - `crates/ashi/` contains the server-facing `ashi` crate. Its `model.rs`, `service.rs`, and
   `memory.rs` files define repository requests, the service boundary, and the in-memory
   implementation.
+- `crates/garami/` contains the shared domain model. `identifier.rs` owns validated Jujutsu
+  identifiers; `repository.rs` owns repository references.
 - `crates/ukemi/` contains the client-side backend that will connect local jj repositories directly
   to Ashi. Keep its model independent of Tangled and ATProto transport.
 - `.github/workflows/ci.yml` defines the required formatting, check, test, and Clippy jobs.
+
+The root `Cargo.toml` is a virtual workspace manifest and does not define a package.
 
 Unit tests stay beside their owning modules in `#[cfg(test)]` blocks. Public usage examples belong
 in Rustdoc and must compile as doctests.
