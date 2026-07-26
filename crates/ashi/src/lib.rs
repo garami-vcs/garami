@@ -12,8 +12,8 @@
 //!
 //! let id = RepositoryId::new("garami")?;
 //! let reference = RepositoryRef::new(id.clone(), OperationId::new("op-1")?);
-//! let repository = HostedRepository::new(reference, "Garami")
-//!     .with_head_changes([ChangeId::new("change-1")?]);
+//! let repository =
+//!     HostedRepository::new(reference, "Garami").with_head_changes([ChangeId::new("change-1")?]);
 //! let service = InMemoryRepositoryService::from_repositories([repository]);
 //!
 //! let response = service.describe(DescribeRepositoryRequest::new(id))?;

@@ -1,4 +1,6 @@
-use std::{error::Error, fmt, str::FromStr};
+use std::error::Error;
+use std::fmt;
+use std::str::FromStr;
 
 const MAX_IDENTIFIER_LENGTH: usize = 255;
 
