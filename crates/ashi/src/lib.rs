@@ -1,39 +1,61 @@
-//! Server-facing repository abstractions for Ashi.
+//! Native Jujutsu repository hosting for Tangled Knot.
 //!
-//! Ashi is the first Garami component. This crate currently defines synchronous discovery and
-//! description operations plus an in-memory implementation. It does not define a network protocol,
-//! persistence format, or stable API.
+//! Ashi exposes Garami repositories through exactly three public Tonic RPCs: negotiate, fetch, and
+//! push. Reads are public and limited to object closures selected by published ref names. Pushes
+//! delegate their bearer token to Knot and use only the actor DID returned by Knot.
 //!
-//! The intended repository client is Ukemi, which will communicate directly with Ashi through a
-//! jj-native protocol. Tangled and `ATProto` are not intermediaries in that repository transport.
-//!
-//! ```
-//! use ashi::{
-//!     DescribeRepositoryRequest, HostedRepository, InMemoryRepositoryService, RepositoryService,
-//! };
-//! use garami::{ChangeId, OperationId, RepositoryId, RepositoryRef};
-//!
-//! let id = RepositoryId::new("garami")?;
-//! let reference = RepositoryRef::new(id.clone(), OperationId::new("op-1")?);
-//! let repository =
-//!     HostedRepository::new(reference, "Garami").with_head_changes([ChangeId::new("change-1")?]);
-//! let service = InMemoryRepositoryService::from_repositories([repository]);
-//!
-//! let response = service.describe(DescribeRepositoryRequest::new(id))?;
-//! assert_eq!(response.repository().name(), "Garami");
-//! # Ok::<(), Box<dyn std::error::Error>>(())
-//! ```
+//! The [`machine`] module owns deterministic framing and stream-order validation. Repository
+//! storage and authorization remain explicit effects behind [`RepositoryData`] and
+//! [`PushAuthorizer`]. Knot manages lifecycle through the separate loopback [`admin`] API.
 
-mod memory;
-mod model;
-mod service;
+/// Loopback lifecycle and operator administration.
+pub mod admin;
+/// Push authorization delegated to Tangled Knot.
+pub mod auth;
+/// Process and operator command parsing.
+pub mod command;
+/// Validated process configuration.
+pub mod config;
+/// Concrete filesystem repository host.
+pub mod filesystem;
+/// Sans-I/O fetch framing and push validation.
+pub mod machine;
+/// Local operator client.
+pub mod operator;
+/// Repository effects required by the Ashi adapters.
+pub mod repository;
+/// Tonic implementation of the public data plane.
+pub mod rpc;
+/// Dual-plane process runtime and graceful shutdown.
+pub mod runtime;
 
+#[cfg(unix)]
 #[doc(inline)]
-pub use memory::InMemoryRepositoryService;
+pub use admin::serve_admin_socket;
 #[doc(inline)]
-pub use model::{
-    DescribeRepositoryRequest, DescribeRepositoryResponse, DiscoverRepositoriesRequest,
-    DiscoverRepositoriesResponse, HostedRepository, RepositorySummary,
+pub use admin::{
+    AdminError, MaintenanceReport, RepositoryAdmin, RepositoryDescription, RepositoryMaintenance,
+    admin_router, operator_router,
 };
 #[doc(inline)]
-pub use service::{RepositoryService, RepositoryServiceError};
+pub use auth::{AuthorizationError, KnotAuthorizer, PushAuthorizer};
+#[doc(inline)]
+pub use command::{Command, CommandError, help_text, run_operator};
+#[doc(inline)]
+pub use config::{ConfigError, ServerConfig};
+#[doc(inline)]
+pub use filesystem::FilesystemStore;
+#[doc(inline)]
+pub use machine::{OBJECT_CHUNK_BYTES, PushAction, PushMachine, StreamError, encode_fetch_object};
+#[doc(inline)]
+pub use operator::{OperatorClient, OperatorError};
+#[doc(inline)]
+pub use repository::{
+    FetchPlan, ObjectSlice, ProtocolVersion, PushPreparation, PushProposal, PushResult,
+    RefSelector, RepositoryAdvertisement, RepositoryData, RepositoryError, RepositoryLimits,
+    StoredObject, VERSION_ONE,
+};
+#[doc(inline)]
+pub use rpc::AshiService;
+#[doc(inline)]
+pub use runtime::{AshiStore, RuntimeError, serve, shutdown_signal};

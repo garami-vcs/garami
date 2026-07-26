@@ -11,7 +11,25 @@ keywords = ["jujutsu", "jj-vcs", "repository-server", "version-control"]
 categories = ["development-tools", "network-programming"]
 
 [dependencies]
+async-trait.workspace = true
+axum.workspace = true
+bytes.workspace = true
+futures-core.workspace = true
+futures-util.workspace = true
 garami.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tonic.workspace = true
+tower.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

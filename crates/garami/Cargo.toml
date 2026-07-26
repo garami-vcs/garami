@@ -10,5 +10,22 @@ readme = "README.md"
 keywords = ["jujutsu", "jj-vcs", "version-control", "collaboration"]
 categories = ["development-tools"]
 
+[dependencies]
+blake2.workspace = true
+bytes.workspace = true
+fs4.workspace = true
+hex.workspace = true
+prost.workspace = true
+thiserror.workspace = true
+tonic.workspace = true
+tonic-prost.workspace = true
+uuid.workspace = true
+
+[build-dependencies]
+tonic-prost-build = "0.14.1"
+
+[dev-dependencies]
+tempfile.workspace = true
+
 [lints]
 workspace = true

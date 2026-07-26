@@ -10,8 +10,49 @@ readme = "README.md"
 keywords = ["jujutsu", "jj-vcs", "repository-client", "version-control"]
 categories = ["development-tools"]
 
+[features]
+default = []
+jj = [
+    "dep:async-trait",
+    "dep:futures",
+    "dep:jj-lib",
+    "dep:tempfile",
+]
+native-auth = [
+    "dep:atrium-api",
+    "dep:atrium-common",
+    "dep:atrium-identity",
+    "dep:atrium-oauth",
+    "dep:keyring",
+    "dep:serde_html_form",
+]
+
 [dependencies]
+async-trait = { workspace = true, optional = true }
+atrium-api = { workspace = true, optional = true }
+atrium-common = { workspace = true, optional = true }
+atrium-identity = { workspace = true, optional = true }
+atrium-oauth = { workspace = true, optional = true }
+futures = { workspace = true, optional = true }
 garami.workspace = true
+http.workspace = true
+jj-lib = { version = "0.43.0", default-features = false, optional = true }
+keyring = { workspace = true, optional = true }
+rustls-pemfile.workspace = true
+serde.workspace = true
+serde_html_form = { workspace = true, optional = true }
+serde_json.workspace = true
+tempfile = { workspace = true, optional = true }
+thiserror.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tonic.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { workspace = true, optional = true, features = ["apple-native"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { workspace = true, optional = true, features = ["windows-native"] }
 
 [lints]
 workspace = true

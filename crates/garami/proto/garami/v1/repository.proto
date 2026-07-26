@@ -1,0 +1,225 @@
+syntax = "proto3";
+
+package garami.v1;
+
+service Repository {
+  rpc Negotiate(NegotiateRequest) returns (NegotiateResponse);
+  rpc Fetch(stream FetchRequest) returns (stream FetchResponse);
+  rpc Push(stream PushRequest) returns (stream PushResponse);
+}
+
+message ProtocolVersion {
+  uint32 major = 1;
+  uint32 minor = 2;
+}
+
+enum ObjectKind {
+  OBJECT_KIND_UNSPECIFIED = 0;
+  OBJECT_KIND_FILE = 1;
+  OBJECT_KIND_SYMLINK = 2;
+  OBJECT_KIND_TREE = 3;
+  OBJECT_KIND_COMMIT = 4;
+  OBJECT_KIND_COPY = 5;
+}
+
+message ObjectId {
+  ObjectKind kind = 1;
+  bytes digest = 2;
+}
+
+message RefTerm {
+  oneof value {
+    bytes commit_id = 1;
+    bool absent = 2;
+  }
+}
+
+message RefTarget {
+  repeated RefTerm terms = 1;
+}
+
+enum RefKind {
+  REF_KIND_UNSPECIFIED = 0;
+  REF_KIND_BOOKMARK = 1;
+  REF_KIND_TAG = 2;
+}
+
+message Ref {
+  RefKind kind = 1;
+  string name = 2;
+  RefTarget target = 3;
+}
+
+message RefUpdate {
+  RefKind kind = 1;
+  string name = 2;
+  RefTarget expected = 3;
+  RefTarget target = 4;
+}
+
+message NegotiateRequest {
+  string repository_id = 1;
+  repeated ProtocolVersion protocol_versions = 2;
+  repeated ProtocolVersion object_versions = 3;
+  repeated string capabilities = 4;
+}
+
+message NegotiateResponse {
+  string repository_id = 1;
+  string default_bookmark = 2;
+  ProtocolVersion protocol_version = 3;
+  ProtocolVersion object_version = 4;
+  repeated string capabilities = 5;
+  uint64 maximum_object_bytes = 6;
+  uint64 maximum_request_bytes = 7;
+  uint32 maximum_concurrent_streams = 8;
+  repeated Ref refs = 9;
+  bytes state_id = 10;
+  string service_did = 11;
+}
+
+message FetchStart {
+  string repository_id = 1;
+  bytes expected_state_id = 2;
+  repeated Ref refs = 3;
+  repeated ObjectId known_roots = 4;
+}
+
+message ObjectChunk {
+  ObjectId object_id = 1;
+  uint64 offset = 2;
+  bytes data = 3;
+  bool end = 4;
+}
+
+message FetchRequest {
+  oneof message {
+    FetchStart start = 1;
+    ObjectId missing_object = 2;
+  }
+}
+
+message FetchComplete {
+  bytes state_id = 1;
+  repeated Ref refs = 2;
+}
+
+message FetchResponse {
+  oneof message {
+    ObjectChunk object = 1;
+    FetchComplete complete = 2;
+  }
+}
+
+message PushStart {
+  string repository_id = 1;
+  bytes request_id = 2;
+  bytes expected_state_id = 3;
+  repeated RefUpdate updates = 4;
+}
+
+message PushFinish {}
+
+message PushRequest {
+  oneof message {
+    PushStart start = 1;
+    ObjectChunk object = 2;
+    PushFinish finish = 3;
+  }
+}
+
+message PushNeedObjects {
+  repeated ObjectId object_ids = 1;
+}
+
+message PushComplete {
+  bytes state_id = 1;
+  repeated Ref actual_refs = 2;
+  bool committed = 3;
+}
+
+message PushResponse {
+  oneof message {
+    PushNeedObjects need_objects = 1;
+    PushComplete complete = 2;
+  }
+}
+
+message Timestamp {
+  int64 millis_since_epoch = 1;
+  int32 tz_offset_minutes = 2;
+}
+
+message Signature {
+  string name = 1;
+  string email = 2;
+  Timestamp timestamp = 3;
+}
+
+message SecureSignature {
+  bytes data = 1;
+  bytes signature = 2;
+}
+
+message FileValue {
+  ObjectId id = 1;
+  bool executable = 2;
+  bytes copy_id = 3;
+}
+
+message ObjectIdMerge {
+  repeated ObjectId removes = 1;
+  repeated ObjectId adds = 2;
+}
+
+message StringMerge {
+  repeated string removes = 1;
+  repeated string adds = 2;
+}
+
+message TreeValue {
+  oneof value {
+    FileValue file = 1;
+    ObjectId symlink_id = 2;
+    ObjectId tree_id = 3;
+    bytes git_submodule = 4;
+  }
+}
+
+message TreeEntry {
+  string name = 1;
+  TreeValue value = 2;
+}
+
+message Tree {
+  repeated TreeEntry entries = 1;
+}
+
+message Commit {
+  repeated bytes parents = 1;
+  ObjectIdMerge root_tree = 2;
+  bytes change_id = 3;
+  string description = 4;
+  Signature author = 5;
+  Signature committer = 6;
+  repeated bytes predecessor_ids = 7;
+  SecureSignature secure_signature = 8;
+  StringMerge conflict_labels = 9;
+}
+
+message CopyHistory {
+  string current_path = 1;
+  repeated bytes parents = 2;
+  bytes salt = 3;
+}
+
+message RepositoryState {
+  bytes parent_state_id = 1;
+  repeated Ref bookmarks = 2;
+  repeated Ref tags = 3;
+  bytes request_id = 4;
+  bytes request_digest = 5;
+  string actor_did = 6;
+  Timestamp committed_at = 7;
+  repeated RefUpdate delta = 8;
+}

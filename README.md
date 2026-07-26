@@ -23,42 +23,42 @@ knots, and Tangled uses knots as its repository-hosting primitive. *Ukemi* is th
 receiving a technique safely and adapting to it, matching the backend's role in receiving,
 translating, and reconciling remote repository state for jj.
 
-## Architecture direction
+## Architecture
 
-The intended repository path connects Ukemi directly to Ashi:
+The repository data path connects Ukemi directly to Ashi:
 
 ```text
-local Jujutsu repository <-> Ukemi <-> Ashi
+jj <-> Ukemi <-> local Garami store <-> Ashi <-> hosted Garami store
 ```
 
-This jj-native protocol will replace the Git transport conversation that would normally connect Git
-to a knot. The repository path does not go through Tangled or ATProto, and ATProto is not the Ashi
-repository transport protocol. Tangled remains the ecosystem inspiration and the hosting and
-product-level integration target.
+This native protocol replaces the Git backend and Git transport. It uses gRPC over HTTPS; AT
+Protocol supplies user authentication and short-lived service authorization, but it is not the
+repository transport. Tangled Knot owns repository lifecycle and authorization policy.
 
-The protocol should treat Jujutsu concepts as first-class data:
+Garami stores and exchanges the data required by jj's commit backend:
 
-- stable change identities rather than commit hashes alone;
-- operation history and repository evolution;
-- mutable commits and rewritten history;
-- conflicts represented as committed state;
-- bookmarks, workspaces, and jj-native collaboration workflows.
+- files, symlinks, trees, commits, copy histories, and typed semantic object IDs;
+- change IDs, root-tree merges, conflict labels, signatures, and predecessor IDs; and
+- shared bookmarks, tags, and atomic ref transactions.
 
-Ashi and Ukemi are still exploratory. There is no stable protocol, storage model, API, or
-compatibility guarantee. Their immediate purpose is to identify what a jj-native knot and client
-backend need to store, exchange, and expose. Garami does not yet implement networking, persistence,
-repository transport, or direct integration with jj.
+Jujutsu operation history, views, workspaces, remote tracking, and indexes stay in jj's existing
+local stores. Ordinary commands therefore remain completely offline. Only `jj uke clone`,
+`jj uke fetch`, `jj uke push`, and `jj uke auth login` require a network.
+
+See the v1 [architecture](docs/architecture.md), [repository format](docs/repository-format-v1.md),
+[protocol](docs/protocol-v1.md), [testing runbook](docs/testing.md), and
+[oracle scenarios](docs/oracle-scenarios.md).
 
 ## Current status
 
-The workspace contains three publishable Rust libraries at version `0.0.1`:
+The workspace contains three Rust crates:
 
-- `garami` provides validated repository, change, and operation identifiers plus repository
-  references.
-- `ashi` provides repository discovery and description types, a service trait, and an in-memory
-  implementation for tests and domain experiments.
-- `ukemi` provides client-side state for direct communication with Ashi without defining the
-  protocol prematurely.
+- `garami` owns the shared object model, semantic hashing, repository format, and protocol.
+- `ashi` hosts Garami repositories and exposes the public data plane and loopback admin plane.
+- `ukemi` adapts Garami to jj and exposes hosting workflows under `jj uke`.
+
+The v1 protocol and storage formats are under active development and carry no compatibility
+guarantee before the first release candidate.
 
 ## Workspace layout
 
