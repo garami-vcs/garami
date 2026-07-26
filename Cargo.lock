@@ -12,3 +12,10 @@ dependencies = [
 [[package]]
 name = "garami"
 version = "0.0.1"
+
+[[package]]
+name = "ukemi"
+version = "0.0.1"
+dependencies = [
+ "garami",
+]

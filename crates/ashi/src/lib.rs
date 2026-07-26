@@ -4,6 +4,9 @@
 //! description operations plus an in-memory implementation. It does not define a network protocol,
 //! persistence format, or stable API.
 //!
+//! The intended repository client is Ukemi, which will communicate directly with Ashi through a
+//! jj-native protocol. Tangled and `ATProto` are not intermediaries in that repository transport.
+//!
 //! ```
 //! use ashi::{
 //!     DescribeRepositoryRequest, HostedRepository, InMemoryRepositoryService, RepositoryService,

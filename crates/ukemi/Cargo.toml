@@ -1,0 +1,17 @@
+[package]
+name = "ukemi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Client-side backend for native Jujutsu communication with Ashi"
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["jujutsu", "jj-vcs", "repository-client", "version-control"]
+categories = ["development-tools"]
+
+[dependencies]
+garami.workspace = true
+
+[lints]
+workspace = true

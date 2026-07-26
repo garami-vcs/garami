@@ -11,7 +11,7 @@ keywords = ["jujutsu", "jj-vcs", "version-control", "collaboration"]
 categories = ["development-tools"]
 
 [workspace]
-members = ["crates/ashi"]
+members = ["crates/ashi", "crates/ukemi"]
 resolver = "3"
 
 [workspace.package]

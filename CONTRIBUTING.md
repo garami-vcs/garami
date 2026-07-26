@@ -28,8 +28,10 @@ Inspect both package archives before attempting a release:
 ```sh
 cargo package -p garami --list
 cargo package -p ashi --list
+cargo package -p ukemi --list
 cargo publish -p garami --dry-run
 cargo publish -p ashi --dry-run
+cargo publish -p ukemi --dry-run
 ```
 
 Publishing requires maintainer approval. Never run `cargo publish` as part of ordinary validation.
