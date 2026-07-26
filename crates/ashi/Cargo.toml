@@ -1,0 +1,17 @@
+[package]
+name = "ashi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Server-facing abstractions for experimental native Jujutsu repository hosting"
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["jujutsu", "jj-vcs", "repository-server", "version-control"]
+categories = ["development-tools", "network-programming"]
+
+[dependencies]
+garami.workspace = true
+
+[lints]
+workspace = true
