@@ -21,6 +21,21 @@ fn public_data_plane_has_exactly_three_rpcs() {
 }
 
 #[test]
+fn selective_fetch_reuses_plan_scoped_bidirectional_fetch() {
+    let fetch_request = SCHEMA
+        .split("message FetchRequest")
+        .nth(1)
+        .expect("FetchRequest message")
+        .split('}')
+        .next()
+        .expect("FetchRequest body");
+
+    assert!(fetch_request.contains("FetchStart start"));
+    assert!(fetch_request.contains("ObjectId missing_object"));
+    assert!(!SCHEMA.contains("GetObject"));
+}
+
+#[test]
 fn wire_schema_excludes_jj_local_state() {
     for local_concept in [
         "Operation",

@@ -190,7 +190,10 @@ cargo check --workspace --all-targets --all-features
 cargo test --workspace --all-targets --all-features
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps
-markdownlint-cli2 "**/*.md"
+markdownlint-cli2 README.md CONTRIBUTING.md "crates/**/*.md" "docs/**/*.md"
+(cd crates/garami/testdata && shasum -a 256 -c semantic-hash-v1.json.sha256)
+(cd crates/garami/proto/garami/v1 && shasum -a 256 -c repository.proto.sha256)
+(cd crates/garami/proto/garami/v1 && shasum -a 256 -c repository.descriptor.pb.sha256)
 nix-instantiate --parse nix/package.nix
 nix-instantiate --parse nix/module.nix
 ```

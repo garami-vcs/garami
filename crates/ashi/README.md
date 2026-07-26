@@ -25,6 +25,7 @@ repository-hosting primitive.
 The crate includes:
 
 - the Tonic `Negotiate`, `Fetch`, and `Push` data plane;
+- protocol 1.1 selective, reachability-constrained fetch for bounded native source browsing;
 - a loopback Axum lifecycle and operator API;
 - a validated process configuration and dual-plane graceful-drain runtime;
 - `ashi fsck|gc|backup|restore` operator commands over the administration socket; and
@@ -36,6 +37,11 @@ does not contain a Git repository or shared jj operation log.
 Ashi's public data plane is the Garami gRPC protocol. Its loopback-only administration plane is for
 Knot lifecycle, health, readiness, and metrics. The public protocol and repository format have no
 compatibility guarantee before v1 is released.
+
+Clients negotiate `selective-reachability-fetch` to request individual objects from the exact
+closure captured by `FetchStart`. The object ID is a plan-scoped continuation, not independent
+authority; Ashi intentionally exposes no arbitrary object endpoint. Clients without the capability
+retain eager full-closure fetch.
 
 ## Process configuration
 

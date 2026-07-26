@@ -18,6 +18,9 @@ pub const V1_MAX_REF_UPDATES: usize = 4_096;
 /// Maximum number of client-known object roots in one v1 fetch.
 pub const V1_MAX_KNOWN_ROOTS: usize = 4_096;
 
+/// Maximum number of plan-scoped object continuations in one selective v1 fetch.
+pub const V1_MAX_SELECTIVE_OBJECT_REQUESTS: usize = 4_096;
+
 /// Maximum number of alternating terms in one v1 reference target.
 pub const V1_MAX_REF_TARGET_TERMS: usize = 4_096;
 

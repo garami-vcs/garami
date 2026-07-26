@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -9,7 +10,9 @@ use garami::protocol::v1::{
     ObjectChunk, ObjectId, ProtocolVersion as WireVersion, PushComplete, PushNeedObjects,
     PushRequest, PushResponse, RefKind, fetch_request, fetch_response, push_response,
 };
-use garami::protocol::{V1_MAX_KNOWN_ROOTS, V1_MAX_REF_SELECTORS};
+use garami::protocol::{
+    V1_MAX_KNOWN_ROOTS, V1_MAX_REF_SELECTORS, V1_MAX_SELECTIVE_OBJECT_REQUESTS,
+};
 use tokio::sync::{Semaphore, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
 use tonic::{Request, Response, Status, Streaming};
@@ -17,14 +20,16 @@ use tracing::warn;
 
 use crate::machine::validate_object_id;
 use crate::{
-    OBJECT_CHUNK_BYTES, ProtocolVersion, PushAction, PushAuthorizer, PushMachine, PushProposal,
-    RefSelector, RepositoryData, RepositoryError, RepositoryLimits, VERSION_ONE,
+    OBJECT_CHUNK_BYTES, OBJECT_VERSION, PROTOCOL_VERSION, ProtocolVersion, PushAction,
+    PushAuthorizer, PushMachine, PushProposal, RefSelector, RepositoryData, RepositoryError,
+    RepositoryLimits,
 };
 
 const SERVER_CAPABILITIES: &[&str] = &[
     "idempotent-push",
     "reachability-scoped-fetch",
     "resolved-ref-push",
+    "selective-reachability-fetch",
 ];
 const RESPONSE_BUFFER: usize = 4;
 const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -81,10 +86,10 @@ where
         if request.repository_id.is_empty() {
             return Err(Status::invalid_argument("repository_id is required"));
         }
-        let protocol_version = select_version(&request.protocol_versions, VERSION_ONE)
+        let protocol_version = select_version(&request.protocol_versions, PROTOCOL_VERSION)
             .ok_or_else(|| Status::failed_precondition("no compatible protocol major version"))?;
         let object_version =
-            select_version(&request.object_versions, VERSION_ONE).ok_or_else(|| {
+            select_version(&request.object_versions, OBJECT_VERSION).ok_or_else(|| {
                 Status::failed_precondition("no compatible object-format major version")
             })?;
         let advertisement = self
@@ -159,7 +164,15 @@ where
 
         tokio::spawn(async move {
             let _stream_permit = stream_permit;
-            stream_fetch(data.as_ref(), &repository_id, &plan, limits, &sender).await;
+            serve_fetch(
+                data.as_ref(),
+                &repository_id,
+                &plan,
+                limits,
+                &mut inbound,
+                &sender,
+            )
+            .await;
             data.finish_fetch(&repository_id, &plan).await;
         });
 
@@ -444,7 +457,50 @@ where
     }
 }
 
-async fn stream_fetch<D: RepositoryData>(
+async fn serve_fetch<D: RepositoryData>(
+    data: &D,
+    repository_id: &str,
+    plan: &crate::FetchPlan,
+    limits: RepositoryLimits,
+    inbound: &mut Streaming<FetchRequest>,
+    sender: &mpsc::Sender<Result<FetchResponse, Status>>,
+) {
+    let continuation = match tokio::time::timeout(STREAM_IDLE_TIMEOUT, inbound.message()).await {
+        Err(_) => {
+            send_fetch_error(
+                sender,
+                Status::deadline_exceeded("fetch stream went idle before selecting a mode"),
+            )
+            .await;
+            return;
+        }
+        Ok(Err(status)) => {
+            send_fetch_error(sender, status).await;
+            return;
+        }
+        Ok(Ok(continuation)) => continuation,
+    };
+
+    match fetch_mode(continuation) {
+        FetchMode::Eager => stream_eager_fetch(data, repository_id, plan, limits, sender).await,
+        FetchMode::Selective(request) => {
+            stream_selective_fetch(data, repository_id, plan, limits, request, inbound, sender)
+                .await;
+        }
+    }
+}
+
+#[derive(Debug)]
+enum FetchMode {
+    Eager,
+    Selective(FetchRequest),
+}
+
+fn fetch_mode(continuation: Option<FetchRequest>) -> FetchMode {
+    continuation.map_or(FetchMode::Eager, FetchMode::Selective)
+}
+
+async fn stream_eager_fetch<D: RepositoryData>(
     data: &D,
     repository_id: &str,
     plan: &crate::FetchPlan,
@@ -453,71 +509,146 @@ async fn stream_fetch<D: RepositoryData>(
 ) {
     let mut response_bytes = 0_u64;
     for object_id in &plan.object_ids {
-        let mut offset = 0_u64;
-        loop {
-            let slice = match data
-                .read_fetch_object(repository_id, plan, object_id, offset, OBJECT_CHUNK_BYTES)
-                .await
-            {
-                Ok(slice) => slice,
-                Err(error) => {
-                    let _ = sender.send(Err(repository_status(&error))).await;
-                    return;
-                }
-            };
-            if slice.data.len() > OBJECT_CHUNK_BYTES || (slice.data.is_empty() && !slice.end) {
-                let _ = sender
-                    .send(Err(Status::internal(
-                        "repository returned an invalid object slice",
-                    )))
-                    .await;
+        let remaining = limits.maximum_request_bytes.saturating_sub(response_bytes);
+        match stream_fetch_object(
+            data,
+            repository_id,
+            plan,
+            object_id,
+            limits.maximum_object_bytes,
+            remaining,
+            sender,
+        )
+        .await
+        {
+            Ok(object_bytes) => response_bytes += object_bytes,
+            Err(status) => {
+                send_fetch_error(sender, status).await;
                 return;
             }
-            let length = slice.data.len() as u64;
-            let object_length = match offset.checked_add(length) {
-                Some(object_length) if object_length <= limits.maximum_object_bytes => {
-                    object_length
-                }
-                _ => {
-                    let _ = sender
-                        .send(Err(Status::resource_exhausted(
-                            "object exceeds the negotiated size limit",
-                        )))
-                        .await;
-                    return;
-                }
-            };
-            response_bytes = match response_bytes.checked_add(length) {
-                Some(response_bytes) if response_bytes <= limits.maximum_request_bytes => {
-                    response_bytes
-                }
-                _ => {
-                    let _ = sender
-                        .send(Err(Status::resource_exhausted(
-                            "fetch exceeds the negotiated request size limit",
-                        )))
-                        .await;
-                    return;
-                }
-            };
-            let response = FetchResponse {
-                message: Some(fetch_response::Message::Object(ObjectChunk {
-                    object_id: Some(object_id.clone()),
-                    offset,
-                    data: slice.data.to_vec(),
-                    end: slice.end,
-                })),
-            };
-            if sender.send(Ok(response)).await.is_err() {
-                return;
-            }
-            if slice.end {
-                break;
-            }
-            offset = object_length;
         }
     }
 
+    send_fetch_complete(plan, sender).await;
+}
+
+async fn stream_selective_fetch<D: RepositoryData>(
+    data: &D,
+    repository_id: &str,
+    plan: &crate::FetchPlan,
+    limits: RepositoryLimits,
+    first: FetchRequest,
+    inbound: &mut Streaming<FetchRequest>,
+    sender: &mpsc::Sender<Result<FetchResponse, Status>>,
+) {
+    let mut selection = SelectiveFetch::new(plan);
+    let mut response_bytes = 0_u64;
+    let mut next = Some(first);
+
+    loop {
+        let Some(request) = next.take() else {
+            send_fetch_complete(plan, sender).await;
+            return;
+        };
+        let object_id = match selection.accept(request) {
+            Ok(object_id) => object_id,
+            Err(status) => {
+                send_fetch_error(sender, status).await;
+                return;
+            }
+        };
+        let remaining = limits.maximum_request_bytes.saturating_sub(response_bytes);
+        match stream_fetch_object(
+            data,
+            repository_id,
+            plan,
+            &object_id,
+            limits.maximum_object_bytes,
+            remaining,
+            sender,
+        )
+        .await
+        {
+            Ok(object_bytes) => response_bytes += object_bytes,
+            Err(status) => {
+                send_fetch_error(sender, status).await;
+                return;
+            }
+        }
+
+        next = match tokio::time::timeout(STREAM_IDLE_TIMEOUT, inbound.message()).await {
+            Err(_) => {
+                send_fetch_error(
+                    sender,
+                    Status::deadline_exceeded("selective fetch stream went idle"),
+                )
+                .await;
+                return;
+            }
+            Ok(Err(status)) => {
+                send_fetch_error(sender, status).await;
+                return;
+            }
+            Ok(Ok(request)) => request,
+        };
+    }
+}
+
+async fn stream_fetch_object<D: RepositoryData>(
+    data: &D,
+    repository_id: &str,
+    plan: &crate::FetchPlan,
+    object_id: &garami::protocol::v1::ObjectId,
+    maximum_object_bytes: u64,
+    remaining_request_bytes: u64,
+    sender: &mpsc::Sender<Result<FetchResponse, Status>>,
+) -> Result<u64, Status> {
+    let mut offset = 0_u64;
+    loop {
+        let slice = data
+            .read_fetch_object(repository_id, plan, object_id, offset, OBJECT_CHUNK_BYTES)
+            .await
+            .map_err(|error| repository_status(&error))?;
+        if slice.data.len() > OBJECT_CHUNK_BYTES || (slice.data.is_empty() && !slice.end) {
+            return Err(Status::internal(
+                "repository returned an invalid object slice",
+            ));
+        }
+        let length = slice.data.len() as u64;
+        let object_length = offset
+            .checked_add(length)
+            .filter(|length| *length <= maximum_object_bytes)
+            .ok_or_else(|| {
+                Status::resource_exhausted("object exceeds the negotiated size limit")
+            })?;
+        if object_length > remaining_request_bytes {
+            return Err(Status::resource_exhausted(
+                "fetch exceeds the negotiated request size limit",
+            ));
+        }
+        let response = FetchResponse {
+            message: Some(fetch_response::Message::Object(ObjectChunk {
+                object_id: Some(object_id.clone()),
+                offset,
+                data: slice.data.to_vec(),
+                end: slice.end,
+            })),
+        };
+        sender
+            .send(Ok(response))
+            .await
+            .map_err(|_| Status::cancelled("fetch response stream was cancelled"))?;
+        if slice.end {
+            return Ok(object_length);
+        }
+        offset = object_length;
+    }
+}
+
+async fn send_fetch_complete(
+    plan: &crate::FetchPlan,
+    sender: &mpsc::Sender<Result<FetchResponse, Status>>,
+) {
     let complete = FetchResponse {
         message: Some(fetch_response::Message::Complete(FetchComplete {
             state_id: plan.state_id.to_vec(),
@@ -525,6 +656,56 @@ async fn stream_fetch<D: RepositoryData>(
         })),
     };
     let _ = sender.send(Ok(complete)).await;
+}
+
+async fn send_fetch_error(sender: &mpsc::Sender<Result<FetchResponse, Status>>, status: Status) {
+    let _ = sender.send(Err(status)).await;
+}
+
+#[derive(Debug)]
+struct SelectiveFetch {
+    allowed: HashSet<(i32, Vec<u8>)>,
+    requested: HashSet<(i32, Vec<u8>)>,
+}
+
+impl SelectiveFetch {
+    fn new(plan: &crate::FetchPlan) -> Self {
+        Self {
+            allowed: plan.object_ids.iter().map(object_key).collect(),
+            requested: HashSet::new(),
+        }
+    }
+
+    fn accept(&mut self, request: FetchRequest) -> Result<garami::protocol::v1::ObjectId, Status> {
+        let Some(fetch_request::Message::MissingObject(object_id)) = request.message else {
+            return Err(Status::invalid_argument(
+                "selective fetch accepts only missing_object continuations",
+            ));
+        };
+        validate_object_id(&object_id)
+            .map_err(|error| Status::invalid_argument(error.to_string()))?;
+        let key = object_key(&object_id);
+        if !self.allowed.contains(&key) {
+            return Err(Status::invalid_argument(
+                "requested object is outside the selected fetch closure",
+            ));
+        }
+        if !self.requested.insert(key) {
+            return Err(Status::invalid_argument(
+                "selective fetch requested one object more than once",
+            ));
+        }
+        if self.requested.len() > V1_MAX_SELECTIVE_OBJECT_REQUESTS {
+            return Err(Status::resource_exhausted(
+                "selective fetch contains too many object requests",
+            ));
+        }
+        Ok(object_id)
+    }
+}
+
+fn object_key(object_id: &garami::protocol::v1::ObjectId) -> (i32, Vec<u8>) {
+    (object_id.kind, object_id.digest.clone())
 }
 
 fn select_version(offered: &[WireVersion], supported: ProtocolVersion) -> Option<ProtocolVersion> {
@@ -697,20 +878,27 @@ fn repository_status(error: &RepositoryError) -> Status {
 
 #[cfg(test)]
 mod tests {
-    use garami::protocol::v1::{ObjectKind, Ref as WireRef};
+    use garami::protocol::v1::{FetchStart, ObjectKind, Ref as WireRef, fetch_request};
 
     use super::*;
 
     #[test]
     fn version_negotiation_rejects_incompatible_majors() {
         let offered = vec![WireVersion { major: 2, minor: 0 }];
-        assert_eq!(select_version(&offered, VERSION_ONE), None);
+        assert_eq!(select_version(&offered, PROTOCOL_VERSION), None);
     }
 
     #[test]
     fn version_negotiation_uses_the_supported_additive_minor() {
         let offered = vec![WireVersion { major: 1, minor: 9 }];
-        assert_eq!(select_version(&offered, VERSION_ONE), Some(VERSION_ONE));
+        assert_eq!(
+            select_version(&offered, PROTOCOL_VERSION),
+            Some(PROTOCOL_VERSION)
+        );
+        assert_eq!(
+            select_version(&offered, OBJECT_VERSION),
+            Some(OBJECT_VERSION)
+        );
     }
 
     #[test]
@@ -777,6 +965,105 @@ mod tests {
             validate_fetch_start(&start).unwrap_err().code(),
             tonic::Code::ResourceExhausted
         );
+    }
+
+    #[test]
+    fn half_closed_legacy_fetch_selects_eager_mode() {
+        assert!(matches!(fetch_mode(None), FetchMode::Eager));
+    }
+
+    #[test]
+    fn selective_fetch_accepts_each_plan_object_once() {
+        let allowed = object_id(ObjectKind::Commit, 1);
+        let plan = fetch_plan(vec![allowed.clone()]);
+        let mut selection = SelectiveFetch::new(&plan);
+
+        assert_eq!(
+            selection
+                .accept(missing_object(allowed.clone()))
+                .expect("selected object"),
+            allowed
+        );
+        assert_eq!(
+            selection
+                .accept(missing_object(object_id(ObjectKind::Commit, 1)))
+                .unwrap_err()
+                .code(),
+            tonic::Code::InvalidArgument
+        );
+    }
+
+    #[test]
+    fn selective_fetch_rejects_objects_outside_the_pinned_plan() {
+        let plan = fetch_plan(vec![object_id(ObjectKind::Commit, 1)]);
+        let mut selection = SelectiveFetch::new(&plan);
+
+        assert_eq!(
+            selection
+                .accept(missing_object(object_id(ObjectKind::Tree, 2)))
+                .unwrap_err()
+                .code(),
+            tonic::Code::InvalidArgument
+        );
+        assert_eq!(
+            selection
+                .accept(FetchRequest {
+                    message: Some(fetch_request::Message::Start(FetchStart::default())),
+                })
+                .unwrap_err()
+                .code(),
+            tonic::Code::InvalidArgument
+        );
+    }
+
+    #[test]
+    fn selective_fetch_caps_total_object_requests() {
+        let objects = (0..=V1_MAX_SELECTIVE_OBJECT_REQUESTS)
+            .map(indexed_object_id)
+            .collect::<Vec<_>>();
+        let plan = fetch_plan(objects.clone());
+        let mut selection = SelectiveFetch::new(&plan);
+
+        for object_id in &objects[..V1_MAX_SELECTIVE_OBJECT_REQUESTS] {
+            selection
+                .accept(missing_object(object_id.clone()))
+                .expect("request within cap");
+        }
+        assert_eq!(
+            selection
+                .accept(missing_object(
+                    objects[V1_MAX_SELECTIVE_OBJECT_REQUESTS].clone()
+                ))
+                .unwrap_err()
+                .code(),
+            tonic::Code::ResourceExhausted
+        );
+    }
+
+    fn fetch_plan(object_ids: Vec<ObjectId>) -> crate::FetchPlan {
+        crate::FetchPlan {
+            state_id: bytes::Bytes::from_static(&[0; 64]),
+            refs: Vec::new(),
+            object_ids,
+        }
+    }
+
+    fn missing_object(object_id: ObjectId) -> FetchRequest {
+        FetchRequest {
+            message: Some(fetch_request::Message::MissingObject(object_id)),
+        }
+    }
+
+    fn indexed_object_id(index: usize) -> ObjectId {
+        let encoded = (index as u64).to_le_bytes();
+        let mut digest = Vec::with_capacity(64);
+        for _ in 0..8 {
+            digest.extend_from_slice(&encoded);
+        }
+        ObjectId {
+            kind: ObjectKind::Commit.into(),
+            digest,
+        }
     }
 
     fn object_id(kind: ObjectKind, byte: u8) -> ObjectId {

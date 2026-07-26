@@ -51,9 +51,9 @@ pub use machine::{OBJECT_CHUNK_BYTES, PushAction, PushMachine, StreamError, enco
 pub use operator::{OperatorClient, OperatorError};
 #[doc(inline)]
 pub use repository::{
-    FetchPlan, ObjectSlice, ProtocolVersion, PushPreparation, PushProposal, PushResult,
-    RefSelector, RepositoryAdvertisement, RepositoryData, RepositoryError, RepositoryLimits,
-    StoredObject, VERSION_ONE,
+    FetchPlan, OBJECT_VERSION, ObjectSlice, PROTOCOL_VERSION, ProtocolVersion, PushPreparation,
+    PushProposal, PushResult, RefSelector, RepositoryAdvertisement, RepositoryData,
+    RepositoryError, RepositoryLimits, StoredObject,
 };
 #[doc(inline)]
 pub use rpc::AshiService;

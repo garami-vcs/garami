@@ -8,8 +8,9 @@ framing, ordering, flow control, cancellation, and deadlines; Garami does not de
 network frame layer inside them.
 
 Wire versions and object-format versions are negotiated separately. V1 requires matching major
-versions and may negotiate additive named capabilities. There is no promise of supporting a
-previous minor until two released minors exist.
+versions and may negotiate additive named capabilities. Protocol 1.1 adds selective fetch without
+changing object format 1.0. There is no promise of supporting a previous minor until two released
+minors exist.
 
 ## Limits
 
@@ -64,9 +65,40 @@ The server retains that captured fetch plan for the stream and checks every obje
 selected closure. A concurrent fetch selecting a different closure from the same repository state
 does not widen the first request's authority.
 
+### Eager fetch
+
+Clients that do not offer and receive `selective-reachability-fetch` use the original eager mode.
+They send `FetchStart` and half-close their request stream. The server streams the complete missing
+closure in plan order and then `FetchComplete`. This is the unchanged Ukemi behavior.
+
+### Selective reachability fetch
+
+A protocol 1.1 client opts in by offering `selective-reachability-fetch` during `Negotiate` and
+checking that the response contains it. It sends the same `FetchStart`, but follows it with one or
+more `FetchRequest.missing_object` continuations instead of immediately half-closing.
+
+`FetchStart` still selects advertised refs, checks `expected_state_id`, computes the exact reachable
+closure after applying `known_roots`, and captures and pins that plan. It does not eagerly stream
+the plan once the first continuation selects selective mode. Each continuation:
+
+- must contain a valid typed ID that is present in that exact plan;
+- is rejected if the same object was already requested in the stream;
+- streams exactly one complete, noninterleaved object before the next request is processed; and
+- counts its bytes against the negotiated object and request limits.
+
+A selective stream accepts at most 4,096 object requests. The existing 4 MiB message cap, object
+cap, aggregate request cap, 60-second idle timeout, cancellation handling, and service-wide stream
+concurrency semaphore also apply. Client half-close sends `FetchComplete` with the captured state
+and refs and releases the fetch plan. Disconnect, timeout, or error releases it without completing.
+
+The first continuation is the wire-compatible mode signal because the existing bidirectional
+schema already contains `missing_object`. An old client half-closes after `FetchStart` and remains
+eager. A selective client must not send a second `FetchStart`.
+
 The protocol deliberately has no arbitrary read-object RPC. A client cannot fetch an unreachable
 object merely by knowing or guessing its ID. Objects uploaded by an abandoned push remain
-unreachable and are not fetchable.
+unreachable and are not fetchable. A `missing_object` is only a continuation within the pinned
+plan; possession of an ID is never standalone read authority. Garami does not expose `GetObject`.
 
 The client writes and verifies all received objects first. It then applies remote-ref observations
 through a normal local jj transaction and three-way merge. Disconnecting before that transaction

@@ -3,8 +3,11 @@ use bytes::Bytes;
 use garami::protocol::v1::{ObjectId, Ref, RefUpdate};
 use thiserror::Error;
 
-/// The protocol and object versions implemented by this Ashi release.
-pub const VERSION_ONE: ProtocolVersion = ProtocolVersion { major: 1, minor: 0 };
+/// The protocol version implemented by this Ashi release.
+pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion { major: 1, minor: 1 };
+
+/// The object-format version implemented by this Ashi release.
+pub const OBJECT_VERSION: ProtocolVersion = ProtocolVersion { major: 1, minor: 0 };
 
 /// A negotiated protocol or object format version.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

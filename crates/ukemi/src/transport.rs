@@ -146,17 +146,7 @@ impl AshiClient {
         &mut self,
         repository: &RepositoryId,
     ) -> Result<v1::NegotiateResponse, TransportError> {
-        let version = v1::ProtocolVersion { major: 1, minor: 0 };
-        let request = v1::NegotiateRequest {
-            repository_id: repository.as_str().to_owned(),
-            protocol_versions: vec![version],
-            object_versions: vec![version],
-            capabilities: vec![
-                "idempotent-push".to_owned(),
-                "reachability-scoped-fetch".to_owned(),
-                "resolved-ref-push".to_owned(),
-            ],
-        };
+        let request = negotiation_request(repository);
         let response = self
             .inner
             .negotiate(request)
@@ -301,6 +291,20 @@ impl AshiClient {
         rounds
             .accept(response)?
             .ok_or(TransportError::Protocol("push did not finish atomically"))
+    }
+}
+
+fn negotiation_request(repository: &RepositoryId) -> v1::NegotiateRequest {
+    let version = v1::ProtocolVersion { major: 1, minor: 0 };
+    v1::NegotiateRequest {
+        repository_id: repository.as_str().to_owned(),
+        protocol_versions: vec![version],
+        object_versions: vec![version],
+        capabilities: vec![
+            "idempotent-push".to_owned(),
+            "reachability-scoped-fetch".to_owned(),
+            "resolved-ref-push".to_owned(),
+        ],
     }
 }
 
@@ -960,6 +964,23 @@ mod tests {
             ),
             Err(TransportError::InvalidServiceDid(_))
         ));
+    }
+
+    #[test]
+    fn existing_ukemi_client_retains_protocol_1_0_eager_fetch() {
+        let repository = RepositoryId::new("did:plc:repository").unwrap();
+        let request = negotiation_request(&repository);
+
+        assert_eq!(
+            request.protocol_versions,
+            [v1::ProtocolVersion { major: 1, minor: 0 }]
+        );
+        assert!(
+            !request
+                .capabilities
+                .iter()
+                .any(|capability| capability == "selective-reachability-fetch")
+        );
     }
 
     #[tokio::test]

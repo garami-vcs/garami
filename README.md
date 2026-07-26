@@ -46,8 +46,8 @@ local stores. Ordinary commands therefore remain completely offline. Only `jj uk
 `jj uke fetch`, `jj uke push`, and `jj uke auth login` require a network.
 
 See the v1 [architecture](docs/architecture.md), [repository format](docs/repository-format-v1.md),
-[protocol](docs/protocol-v1.md), [testing runbook](docs/testing.md), and
-[oracle scenarios](docs/oracle-scenarios.md).
+[semantic hash](docs/semantic-hash-v1.md), [protocol](docs/protocol-v1.md),
+[testing runbook](docs/testing.md), and [oracle scenarios](docs/oracle-scenarios.md).
 
 ## Current status
 

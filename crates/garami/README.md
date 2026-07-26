@@ -12,6 +12,8 @@ repository. The filesystem format uses sharded immutable objects, atomic create-
 publication, synchronized state snapshots, ref leases, idempotent transactions, bounded-memory
 reachability checks, `fsck`, young-object-grace garbage collection, and streaming backup archives.
 Fetch and push state machines are sans-I/O and independent of the Tonic transport adapter.
+Protocol 1.1 adds negotiated selective fetch within a pinned reachable plan while preserving eager
+full-closure behavior for existing clients and object format 1.0.
 
 ```rust
 use garami::{OperationId, RepositoryId, RepositoryRef};
@@ -33,6 +35,9 @@ The format is explicitly versioned but has no compatibility guarantee before v1 
 `FileRepository` requires reliable file locking, hard-link creation, directory synchronization, and
 same-filesystem temporary storage. Network filesystems are outside the v1 support contract. Garami
 does not expose a stable database-provider abstraction.
+
+The language-neutral [semantic hash specification](../../docs/semantic-hash-v1.md) and pinned
+[Protobuf generation contract](proto/README.md) define the cross-language verification boundary.
 
 ## License
 

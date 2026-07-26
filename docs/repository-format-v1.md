@@ -46,6 +46,9 @@ rules across platforms.
 Metadata is stored in versioned Prost messages. Protobuf encoding is not canonical and changing an
 encoding without changing its decoded semantic value does not change the object ID.
 
+The normative language-neutral encoding and cross-language vectors are in
+[Garami Semantic Hash V1](semantic-hash-v1.md).
+
 ## Object publication
 
 An object writer:

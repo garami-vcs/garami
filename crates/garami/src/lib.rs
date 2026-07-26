@@ -27,6 +27,9 @@ pub mod state;
 pub mod storage;
 pub mod sync;
 
+#[cfg(test)]
+mod semantic_vectors;
+
 #[doc(inline)]
 pub use identifier::{ChangeId, InvalidIdentifier, OperationId, RepositoryId};
 #[doc(inline)]
