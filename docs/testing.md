@@ -147,15 +147,11 @@ cd "$UKE_SMOKE_ROOT"
 "$UKE_JJ" uke push --bookmark main
 ```
 
-For a repository created by `jj uke clone`, replace its account-less `origin` configuration before
-pushing:
+For a repository created by `jj uke clone`, attach the account to its initially account-less
+`origin` before pushing:
 
 ```sh
-"$UKE_JJ" uke remote remove origin
-"$UKE_JJ" uke remote add origin \
-  "$ASHI_PUBLIC_URL" \
-  "$PUBLIC_REPOSITORY_DID" \
-  --account "$ACCOUNT_DID"
+"$UKE_JJ" uke remote set-account origin "$ACCOUNT_DID"
 ```
 
 A second public clone followed by `jj uke fetch origin` proves the published closure independently.
