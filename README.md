@@ -3,25 +3,39 @@
 Garami is an experimental ecosystem for native Jujutsu repository hosting and
 collaboration.
 
-**Ashi** is the first component: an initial jj-native repository server experiment. The names come
-from *ashi-garami*, a family of grappling entanglements. Garami names the ecosystem and shared
-library; Ashi names the server.
+## Garami and Ashi
 
-This project is exploratory. It has no stable protocol or API, and the current crates establish a
-small vocabulary for further experiments rather than a finished hosting design.
+Garami explores bringing native Jujutsu repository hosting to the Tangled ecosystem.
 
-## Why jj-native hosting?
+Tangled calls a source-control server a **knot**. Today, a knot is fundamentally Git-oriented.
+Garami explores what a knot could look like if Jujutsu were the native version-control model rather
+than a client layered on top of Git.
 
-A jj-native host may preserve collaboration concepts that a Git forge does not model directly:
+The project uses two related names:
 
-- operation history, including how repository state evolved;
-- change identity that remains meaningful as commits are rewritten;
-- mutable commits as an ordinary part of a workflow;
-- conflicts represented as first-class repository state; and
-- collaboration designed around jj concepts rather than translated through Git branches.
+- **Garami** is the broader ecosystem, shared model, and supporting infrastructure.
+- **Ashi** is the jj-native knot server.
 
-These are investigation areas, not compatibility or protocol claims. Garami does not yet implement
-networking, persistence, ATProto integration, or direct integration with jj.
+Together, the names refer to *ashi-garami*, a family of grappling entanglements. The reference is
+deliberately playful: Jujutsu is commonly abbreviated as `jj`, grappling involves tying people into
+knots, and Tangled uses knots as its repository-hosting primitive.
+
+The goal is to investigate a genuinely jj-native Tangled knot, rather than another Git server that
+happens to accept `jj` clients. That may eventually mean treating Jujutsu concepts as first-class
+server-side data:
+
+- stable change identities rather than commit hashes alone;
+- operation history and repository evolution;
+- mutable commits and rewritten history;
+- conflicts represented as committed state;
+- bookmarks, workspaces, and jj-native collaboration workflows; and
+- interoperability with Tangled and ATProto without forcing Git to remain the canonical
+  abstraction.
+
+Ashi is still exploratory. There is no stable protocol, storage model, API, or compatibility
+guarantee. Its immediate purpose is to identify what a jj-native knot needs to store, exchange, and
+expose, and where that differs from the assumptions of a conventional Git forge. Garami does not
+yet implement networking, persistence, ATProto integration, or direct integration with jj.
 
 ## Current status
 

@@ -1,10 +1,15 @@
 # Ashi
 
-Ashi provides the initial server-facing abstractions for Garami, an experimental ecosystem for
-native Jujutsu repository hosting and collaboration.
+Ashi is Garami's experimental jj-native knot server for the Tangled ecosystem.
 
-The name comes from *ashi-garami*, a family of grappling entanglements. Garami is the ecosystem and
-shared domain crate; Ashi is the repository server experiment.
+Tangled calls a source-control server a **knot**. Existing knots are fundamentally Git-oriented.
+Ashi investigates what a knot needs when Jujutsu is the native version-control model rather than a
+client layered on top of Git.
+
+Garami is the broader ecosystem, shared model, and supporting infrastructure. Ashi is the server.
+Together, the names refer to *ashi-garami*, a family of grappling entanglements: Jujutsu is commonly
+abbreviated as `jj`, grappling involves tying people into knots, and Tangled uses knots as its
+repository-hosting primitive.
 
 The crate currently includes:
 
@@ -31,8 +36,10 @@ assert_eq!(response.repository().name(), "Garami");
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-Ashi is exploratory and has no stable API or protocol. It does not currently provide networking,
-persistence, authentication, ATProto integration, or direct jj integration.
+Ashi is exploratory and has no stable API, protocol, storage model, or compatibility guarantee. It
+does not currently provide networking, persistence, authentication, ATProto integration, or direct
+jj integration. Its immediate purpose is to identify what a jj-native knot needs to store,
+exchange, and expose.
 
 ## License
 
