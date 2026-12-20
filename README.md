@@ -3,6 +3,21 @@
 Garami is an experimental ecosystem for native Jujutsu repository hosting and
 collaboration.
 
+> [!WARNING]
+> This is an unmaintained experiment, written largely with AI assistance. It worked end to end on a
+> local development machine in July 2026, but it has not been deployed or independently reviewed
+> for security. Treat it as a source of ideas rather than something to run in production.
+
+## Repositories
+
+The experiment spans three repositories:
+
+- [garami](https://github.com/garami-vcs/garami) (this one) contains the Ashi server, the Ukemi
+  client library, the protocol, and the storage format.
+- [jj-uke](https://github.com/garami-vcs/jj-uke) is a Jujutsu fork that adds the `jj uke` commands.
+- [tangled-core](https://github.com/garami-vcs/tangled-core) is a Tangled fork whose Go knot
+  server and web app create, authorize, and browse repositories hosted by Ashi.
+
 ## Garami, Ashi, and Ukemi
 
 Garami explores bringing native Jujutsu repository hosting to the Tangled ecosystem.
@@ -57,8 +72,7 @@ The workspace contains three Rust crates:
 - `ashi` hosts Garami repositories and exposes the public data plane and loopback admin plane.
 - `ukemi` adapts Garami to jj and exposes hosting workflows under `jj uke`.
 
-The v1 protocol and storage formats are under active development and carry no compatibility
-guarantee before the first release candidate.
+The v1 protocol and storage formats are experimental and carry no compatibility guarantee.
 
 ## Workspace layout
 
