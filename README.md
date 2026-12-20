@@ -86,7 +86,8 @@ The v1 protocol and storage formats are experimental and carry no compatibility 
 
 ## Development
 
-The workspace uses stable Rust and requires Rust 1.85 or newer.
+The workspace uses stable Rust and requires Rust 1.85 or newer. Building also requires `protoc`, the
+Protocol Buffers compiler.
 
 ```sh
 cargo fmt --all --check

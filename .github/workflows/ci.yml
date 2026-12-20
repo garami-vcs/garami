@@ -27,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install --yes protobuf-compiler
       - run: cargo check --workspace --all-targets
 
   test:
@@ -35,6 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install --yes protobuf-compiler
       - run: cargo test --workspace --all-targets
 
   clippy:
@@ -45,4 +47,5 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+      - run: sudo apt-get update && sudo apt-get install --yes protobuf-compiler
       - run: cargo clippy --workspace --all-targets -- -D warnings
