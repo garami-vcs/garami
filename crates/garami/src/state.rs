@@ -212,13 +212,11 @@ impl RefTarget {
     }
 
     /// Returns the removed optional terms.
-    #[must_use]
     pub fn removes(&self) -> impl ExactSizeIterator<Item = &Option<CommitId>> {
         self.terms[1..].iter().step_by(2)
     }
 
     /// Returns the added optional terms.
-    #[must_use]
     pub fn adds(&self) -> impl ExactSizeIterator<Item = &Option<CommitId>> {
         self.terms.iter().step_by(2)
     }

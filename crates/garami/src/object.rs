@@ -471,13 +471,11 @@ impl<T> Merge<T> {
     }
 
     /// Returns the negative terms.
-    #[must_use]
     pub fn removes(&self) -> impl ExactSizeIterator<Item = &T> {
         self.terms[1..].iter().step_by(2)
     }
 
     /// Returns the positive terms.
-    #[must_use]
     pub fn adds(&self) -> impl ExactSizeIterator<Item = &T> {
         self.terms.iter().step_by(2)
     }
