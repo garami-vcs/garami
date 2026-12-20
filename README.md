@@ -60,6 +60,9 @@ Jujutsu operation history, views, workspaces, remote tracking, and indexes stay 
 local stores. Ordinary commands therefore remain completely offline. Only `jj uke clone`,
 `jj uke fetch`, `jj uke push`, and `jj uke auth login` require a network.
 
+The [design log](docs/design-log.md) explains how the design came about, and the
+[change guide](docs/change-guide.md) describes what was changed in each repository.
+
 See the v1 [architecture](docs/architecture.md), [repository format](docs/repository-format-v1.md),
 [semantic hash](docs/semantic-hash-v1.md), [protocol](docs/protocol-v1.md),
 [testing runbook](docs/testing.md), and [oracle scenarios](docs/oracle-scenarios.md).

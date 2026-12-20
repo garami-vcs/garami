@@ -79,6 +79,9 @@ V1 is a production single-node release with public reads and authenticated write
 native local storage, stock-jj integration, recovery tools, backups, Knot lifecycle integration,
 and NixOS/systemd packaging.
 
-V1 deliberately excludes private repositories, SSH, Git conversion, browser source views, pull
-requests, search, CI, mirroring, federation, cloud object stores, network filesystems, and
-distributed or highly available Ashi.
+Published bookmarks, history, directories, and files can be browsed through Tangled using selective
+fetch.
+
+V1 deliberately excludes private repositories, SSH, Git conversion, pull requests, search, CI,
+mirroring, federation, cloud object stores, network filesystems, and distributed or highly available
+Ashi.
